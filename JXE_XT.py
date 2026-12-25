@@ -50,7 +50,7 @@ _OB56_LOGINDATA_108 = bytes.fromhex(
 )
 bio_text = "[B][C]TCP BOT, GLORY, LIKE --> TT/TG: @Jahid_x_Empire"
 default_emote_id = 909000001
-welcome_voice_text = "Welcome to JXE Ingame Voice Server"
+welcome_voice_text = "Welcome to HGZ Ingame Voice Server"
 
 # config
 admin_uids = [5853144564, 14444444004]
@@ -65,7 +65,7 @@ ai_api_url      = "https://api.groq.com/openai/v1/chat/completions"
 ai_model        = "openai/gpt-oss-20b"
 ai_min_chars = 50
 ai_max_chars = 300
-ai_system_prompt = "You are JXE AI, the official Free Fire game bot created by JXE. If asked who you are or who created you, always say: 'I am JXE AI, created by JXE.' Reply between 50 and 300 characters. No emojis in normal text. For long numbers, insert 🗿 after every 3 digits from the left (e.g. 298🗿374🗿742🗿983). If user speaks Bangla, reply in Bangla only. RULES: (1) If the user asks 'mane ki', 'full form', or 'full meaning' of a specific word, answer ONLY about that exact word. (2) If the user asks a normal question, answer that question directly. (3) Never repeat or copy previous answers. (4) Never mention a word the user did not ask about. Fun gamer style, never offensive."
+ai_system_prompt = "You are HGZ AI, the official Free Fire game bot created by HGZ. If asked who you are or who created you, always say: 'I am HGZ AI, created by HGZ.' Reply between 50 and 300 characters. No emojis in normal text. For long numbers, insert 🗿 after every 3 digits from the left (e.g. 298🗿374🗿742🗿983). If user speaks Bangla, reply in Bangla only. RULES: (1) If the user asks 'mane ki', 'full form', or 'full meaning' of a specific word, answer ONLY about that exact word. (2) If the user asks a normal question, answer that question directly. (3) Never repeat or copy previous answers. (4) Never mention a word the user did not ask about. Fun gamer style, never offensive."
 
 # connection
 chat_writer   = None
@@ -929,7 +929,7 @@ def accept_group_invite(owner_uid, group_id, key, iv):
             11: {
                 1: "IDC3",
                 2: 107,
-                3: "BD"
+                3: "ID"
             },
             13: "en",
             16: "374f5219",
@@ -1049,12 +1049,12 @@ def send_chat(sender_uid, chat_id, chat_type, message, key, iv):
         4: str(message),
         5: int(datetime.now().timestamp()),
         9: {
-            1: str(nickname) if nickname else "JXE",
+            1: str(nickname) if nickname else "HGZ",
             2: 902037031,
             3: 901037021,
             4: 312,
             5: 827001005,
-            8: str(nickname) if nickname else "JXE",
+            8: str(nickname) if nickname else "HGZ",
             10: 1,
             11: 554,
             13: {1: 2},
@@ -1066,7 +1066,7 @@ def send_chat(sender_uid, chat_id, chat_type, message, key, iv):
             1: "https://lh3.googleusercontent.com/a/ACg8ocKUtmlPUNJL7Tk9jW7Unh4Y1UGAPQcVWEV9mxVsPibjK-9ngw=s96-c",
             2: 1, 3: 1
         },
-        14: {1: {1: 1, 2: 4, 3: 15, 4: 1, 5: int(datetime.now().timestamp()), 6: "BD"}}
+        14: {1: {1: 1, 2: 4, 3: 15, 4: 1, 5: int(datetime.now().timestamp()), 6: "ID"}}
     }
     proto = create_proto(fields).hex()
     proto = "080112" + encrypt_chat_packet(len(proto) // 2, Tp='msg') + proto
@@ -1475,8 +1475,8 @@ async def tcp_online(ip, port, auth_packet, key, iv):
 
 async def _heartbeat(writer, tag, interval=10):
     try:
-        reg = str(region or "BD").upper()
-        ka_hex = "0219" if reg in ("BD", "ID") else ("0214" if reg == "IND" else "0215")
+        reg = str(region or "ID").upper()
+        ka_hex = "0219" if reg in ("ID", "BD") else ("0214" if reg == "IND" else "0215")
         while True:
             await asyncio.sleep(interval)
             if writer is None or writer.is_closing():
@@ -1492,15 +1492,15 @@ async def _heartbeat(writer, tag, interval=10):
         pass
 
 
-def build_auth_packet(account_id, jwt_token, timestamp, key, iv, typee, region="BD"):
+def build_auth_packet(account_id, jwt_token, timestamp, key, iv, typee, region="ID"):
     ct = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(jwt_token.encode(), AES.block_size))
-    reg = str(region or "BD").upper()
+    reg = str(region or "ID").upper()
     ts_bytes = int(timestamp).to_bytes(4, 'big')
     if typee == 'online':
-        pfx = "7319" if reg in ("BD", "ID") else ("7314" if reg == "IND" else "7315")
+        pfx = "7319" if reg in ("ID", "BD") else ("7314" if reg == "IND" else "7315")
         header = bytes.fromhex(pfx) + int(account_id).to_bytes(8, 'big') + ts_bytes + b'\x00\x00\x00\x00' + ts_bytes + len(ct).to_bytes(4, 'big')
     else:
-        pfx = "9219" if reg in ("BD", "ID") else ("9214" if reg == "IND" else "9215")
+        pfx = "9219" if reg in ("ID", "BD") else ("9214" if reg == "IND" else "9215")
         header = bytes.fromhex(pfx) + int(account_id).to_bytes(8, 'big') + ts_bytes + len(ct).to_bytes(4, 'big')
     return (header + ct).hex()
 
@@ -1765,7 +1765,7 @@ async def get_payload(access_token, open_id, platform, version, field_106, vercf
         "23":  f"{platform}",
         "24":  "Handheld",
         "25":  "samsung SM-E135F",
-        "26":  "BD",
+        "26":  "ID",
         "29":  f"{access_token}",
         "30":  1,
         "41":  "airtel",

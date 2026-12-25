@@ -529,7 +529,7 @@ class APIClient:
    23: "4",
    24: "Handheld",
    25: "samsung SM-E135F",
-   26: "BD",
+   26: "ID",
    29: str(self._data.access_token),
    30: 1,
    41: "airtel",

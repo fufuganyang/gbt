@@ -95,8 +95,8 @@ UDP_HELLO_K = bytes.fromhex("e4060000")
 UDP_SILENCE = b"\x48"
 
 
-def _voice_device_id(region: str = "BD") -> str:
-    reg = str(region or "BD").upper()
+def _voice_device_id(region: str = "ID") -> str:
+    reg = str(region or "ID").upper()
     return f"{APP_ID}{reg}"
 
 
@@ -128,14 +128,14 @@ def _voice_inner(cmd_type: int, device_id: str) -> bytes:
     )
 
 
-def built_voice_server_packet(chat_id: str, region: str = "BD") -> bytes:
+def built_voice_server_packet(chat_id: str, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     inner = _voice_inner(17, device_id)
     body = _vs(1, f"{device_id}_{chat_id}") + _vs(2, inner) + _vn(3, 2) + _vs(4, "ie")
     return struct.pack(">I", len(body)) + body
 
 
-def built_voice_auth_packet(chat_id: str, uid: int, region: str = "BD") -> bytes:
+def built_voice_auth_packet(chat_id: str, uid: int, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     inner = _voice_inner(7, device_id)
     body = (
@@ -145,14 +145,14 @@ def built_voice_auth_packet(chat_id: str, uid: int, region: str = "BD") -> bytes
     return struct.pack(">I", len(body)) + body
 
 
-def built_voice_ping_packet(session: int, region: str = "BD") -> bytes:
+def built_voice_ping_packet(session: int, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     inner = _voice_inner(9, device_id)
     body = _vs(1, inner) + _vn(2, int(session))
     return struct.pack(">I", len(body)) + body
 
 
-def built_voice_bin_packet(session: int, uid: int, chat_id: str, server_ip: str, port: int, stamp: int, region: str = "BD") -> bytes:
+def built_voice_bin_packet(session: int, uid: int, chat_id: str, server_ip: str, port: int, stamp: int, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     s16 = lambda x: (lambda b: struct.pack(">H", len(b)) + b)(x.encode() if isinstance(x, str) else x)
     body = (
@@ -173,14 +173,14 @@ def built_voice_bin_packet(session: int, uid: int, chat_id: str, server_ip: str,
     return struct.pack(">I", len(body)) + body
 
 
-def built_voice_type30_packet(session: int, chat_id: str, value: int = 1073121296, region: str = "BD") -> bytes:
+def built_voice_type30_packet(session: int, chat_id: str, value: int = 1073121296, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     inner = _voice_inner(0x1E, device_id)
     body = _vs(1, inner) + _vn(2, int(session)) + _vs(3, f"{device_id}_{chat_id}") + _vn(4, int(value))
     return struct.pack(">I", len(body)) + body
 
 
-def built_voice_join_batch(session: int, uid: int, chat_id: str, region: str = "BD") -> bytes:
+def built_voice_join_batch(session: int, uid: int, chat_id: str, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     frame = lambda b: struct.pack(">I", len(b)) + b
     session = int(session)
@@ -193,7 +193,7 @@ def built_voice_join_batch(session: int, uid: int, chat_id: str, region: str = "
     return pkt_a + pkt_b + pkt_c
 
 
-def built_voice_all_packet(session: int, chat_id: str, region: str = "BD") -> bytes:
+def built_voice_all_packet(session: int, chat_id: str, region: str = "ID") -> bytes:
     device_id = _voice_device_id(region)
     body = _vs(1, _voice_inner(0x37, device_id)) + _vn(2, int(session)) + _vs(3, f"{device_id}_{chat_id}") + _vs(4, "all")
     return struct.pack(">I", len(body)) + body
@@ -357,7 +357,7 @@ class VoiceUDP:
             self.transport = None
 
 
-async def send_voice_server(chat_id: str, region: str = "BD", timeout: float = 8.0) -> Optional[Dict]:
+async def send_voice_server(chat_id: str, region: str = "ID", timeout: float = 8.0) -> Optional[Dict]:
     def _decode(body: bytes):
         def _rv(d, p):
             r = s = 0
@@ -415,7 +415,7 @@ async def send_voice_server(chat_id: str, region: str = "BD", timeout: float = 8
 
 
 async def run_voice_session(bot, ip: str, port: int, chat_id: str, uid: int, audio_file: str = "s1.mp3", cleanup: bool = False, timeout: float = 8.0):
-    region = str(getattr(bot, "region", "BD") or "BD").upper()
+    region = str(getattr(bot, "region", "ID") or "ID").upper()
 
     def _rv(d, p):
         r = s = 0
@@ -604,7 +604,7 @@ async def run_voice_session(bot, ip: str, port: int, chat_id: str, uid: int, aud
 
 def trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id, audio_file="s1.mp3", cleanup=False):
     async def _run():
-        region = str(getattr(bot, "region", "BD") or "BD").upper()
+        region = str(getattr(bot, "region", "ID") or "ID").upper()
         chat_id = str(gvoice_room_id)
         for _pfx in ("VN_", "BB_", "IDC1_", f"{region}_"):
             if chat_id.startswith(_pfx):
