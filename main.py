@@ -1092,32 +1092,135 @@ class BotInstance:
         print(f"[{self.uid[:8]}] [AUDIO] Queued {len(frames)} frames ({len(frames)*0.02:.1f}s)")
         return True
 
+    def _yt_dlp_extra_args(self) -> Tuple[List[str], List[str]]:
+        """Return (js_args, cookie_args) for yt-dlp."""
+        js_args: List[str] = []
+        extra_paths = {
+            "deno": [os.path.expanduser("~/.deno/bin/deno"), "/usr/local/bin/deno"],
+            "bun": [os.path.expanduser("~/.bun/bin/bun"), "/usr/local/bin/bun"],
+            "node": ["/usr/bin/node", "/usr/local/bin/node"],
+            "quickjs": ["/usr/bin/qjs", "/usr/local/bin/qjs"],
+        }
+        for rt, exe in (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("quickjs", "qjs")):
+            exe_path = shutil.which(exe)
+            if not exe_path:
+                for cand in extra_paths.get(rt, []):
+                    if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                        exe_path = cand
+                        break
+            if exe_path:
+                js_args.extend(["--js-runtimes", f"{rt}:{exe_path}"])
+        if js_args:
+            js_args.extend(["--remote-components", "ejs:github"])
+        cookie_args: List[str] = []
+        cookies_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cookies.txt")
+        if os.path.isfile(cookies_path):
+            cookie_args.extend(["--cookies", cookies_path])
+        return js_args, cookie_args
+
     async def _download_and_play_youtube(self, url: str, title: str, reply_id: int, chat_type: int):
         yt_cmd = shutil.which("yt-dlp") or "yt-dlp"
         tmp_dir = tempfile.mkdtemp(prefix="musicff_")
         out_tmpl = os.path.join(tmp_dir, "track.%(ext)s")
-        target_mp3 = os.path.join(tmp_dir, "track.mp3")
+        js_args, cookie_args = self._yt_dlp_extra_args()
+        sc_query = _clean_track_title(title, max_len=60)
+
+        # 1-3: YouTube (non-JS mobile clients, JS default, android_vr/tv_embedded)
+        # 4: SoundCloud fallback (works on VPS/datacenter IPs even if YouTube demands cookies/bot-check)
+        attempts = [
+            (
+                "YT-mobile",
+                [
+                    yt_cmd, *cookie_args, *js_args, "--no-playlist",
+                    "-f", "bestaudio/best",
+                    "--extractor-args", "youtube:player_client=android_vr,ios,android,web",
+                    "-o", out_tmpl, url,
+                ],
+            ),
+            (
+                "YT-default",
+                [
+                    yt_cmd, *cookie_args, *js_args, "--no-playlist",
+                    "-f", "bestaudio/best",
+                    "-o", out_tmpl, url,
+                ],
+            ),
+            (
+                "YT-tv/vr",
+                [
+                    yt_cmd, *cookie_args, "--no-playlist",
+                    "-f", "bestaudio/best",
+                    "--extractor-args", "youtube:player_client=tv_embedded,android_vr,ios",
+                    "-o", out_tmpl, url,
+                ],
+            ),
+            (
+                "SoundCloud",
+                [
+                    yt_cmd, "--no-playlist",
+                    "-f", "bestaudio/best",
+                    "-o", out_tmpl, f"scsearch1:{sc_query}",
+                ],
+            ),
+        ]
+
+        def _find_downloaded() -> Optional[str]:
+            if not os.path.isdir(tmp_dir):
+                return None
+            for fname in os.listdir(tmp_dir):
+                if fname.endswith((".part", ".ytdl", ".temp")):
+                    continue
+                fpath = os.path.join(tmp_dir, fname)
+                if os.path.isfile(fpath) and os.path.getsize(fpath) > 0:
+                    return fpath
+            return None
+
+        def _clear_tmp():
+            if not os.path.isdir(tmp_dir):
+                return
+            for fname in os.listdir(tmp_dir):
+                try:
+                    os.remove(os.path.join(tmp_dir, fname))
+                except Exception:
+                    pass
+
         try:
-            proc = await asyncio.create_subprocess_exec(
-                yt_cmd, "-x", "--audio-format", "mp3", "--audio-quality", "0",
-                "-o", out_tmpl, "--no-playlist", url,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-            )
-            _, stderr = await proc.communicate()
-            if proc.returncode != 0 or not os.path.exists(target_mp3):
-                err_txt = stderr.decode("utf-8", errors="ignore")[:120]
-                print(f"[{self.uid[:8]}] [YT DOWNLOAD ERROR] {err_txt}")
+            downloaded_file = None
+            used_source = ""
+            last_err = ""
+            for idx, (label, cmd_args) in enumerate(attempts, 1):
+                _clear_tmp()
+                proc = await asyncio.create_subprocess_exec(
+                    *cmd_args,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+                )
+                _, stderr = await proc.communicate()
+                downloaded_file = _find_downloaded()
+                if proc.returncode == 0 and downloaded_file:
+                    used_source = label
+                    print(f"[{self.uid[:8]}] [YT OK] Downloaded via {label}: {os.path.basename(downloaded_file)}")
+                    break
+                err_lines = [
+                    ln.strip() for ln in stderr.decode("utf-8", errors="ignore").splitlines()
+                    if ln.strip()
+                ]
+                err_only = [ln for ln in err_lines if "ERROR:" in ln]
+                last_err = " | ".join(err_only[-2:] if err_only else err_lines[-3:])[:350]
+                print(f"[{self.uid[:8]}] [YT ATTEMPT {idx}/{len(attempts)} {label}] {last_err}")
+
+            if not downloaded_file:
+                print(f"[{self.uid[:8]}] [YT DOWNLOAD ERROR] {last_err}")
                 await self._send_chat_reply(reply_id, chat_type, "[FF0000]Download failed! Try another song.")
                 shutil.rmtree(tmp_dir, ignore_errors=True)
                 return
 
             if self._active_voice_client is not None and getattr(self._active_voice_client, "is_running", False):
-                ok = await self._play_file_into_udp(target_mp3, cleanup=True)
+                ok = await self._play_file_into_udp(downloaded_file, cleanup=True)
                 msg = f"[00FF00]Now playing: [00FFFF]{_clean_track_title(title, 28)}" if ok else "[FF0000]Audio encode failed."
                 await self._send_chat_reply(reply_id, chat_type, msg)
             elif self.current_room_id:
                 self.busy = True
-                trigger_music_pipeline(self, self.current_room_id, self.current_squad_id, audio_file=target_mp3, cleanup=True)
+                trigger_music_pipeline(self, self.current_room_id, self.current_squad_id, audio_file=downloaded_file, cleanup=True)
                 await self._send_chat_reply(reply_id, chat_type, f"[00FF00]Now playing: [00FFFF]{_clean_track_title(title, 28)}")
             else:
                 shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -1207,7 +1310,7 @@ class BotInstance:
                     self.playlist_chat_id = None
                     clean_t = _clean_track_title(selected["title"], max_len=28)
                     await self._send_chat_reply(reply_id, chat_type, f"[00FF00]Loading: [00FFFF]{clean_t}")
-                    asyncio.create_task(self._download_and_play_youtube(selected["url"], clean_t, reply_id, chat_type))
+                    asyncio.create_task(self._download_and_play_youtube(selected["url"], selected["title"], reply_id, chat_type))
                 else:
                     await self._send_chat_reply(reply_id, chat_type, "[FF0000]Invalid selection number.")
         elif low.startswith("/play "):
@@ -1218,7 +1321,7 @@ class BotInstance:
                     selected = self.music_playlist[idx]
                     clean_t = _clean_track_title(selected["title"], max_len=28)
                     await self._send_chat_reply(reply_id, chat_type, f"[00FF00]Loading: [00FFFF]{clean_t}")
-                    asyncio.create_task(self._download_and_play_youtube(selected["url"], clean_t, reply_id, chat_type))
+                    asyncio.create_task(self._download_and_play_youtube(selected["url"], selected["title"], reply_id, chat_type))
                 else:
                     await self._send_chat_reply(reply_id, chat_type, f"[FF0000]Invalid number! Total: {len(self.music_playlist)}")
             else:
