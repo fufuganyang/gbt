@@ -1765,7 +1765,7 @@ async def get_payload(access_token, open_id, platform, version, field_106, vercf
         "23":  f"{platform}",
         "24":  "Handheld",
         "25":  "Xiaomi 2210132C",
-        "26":  "ME",
+        "26":  "ID",
         "29":  f"{access_token}",
         "30":  1,
         "41":  "Verizon",
@@ -1810,8 +1810,8 @@ async def get_payload(access_token, open_id, platform, version, field_106, vercf
     major["99"] = str(platform)
 
     login_data = dict(base)
-    login_data["90"]  = "Cairo"
-    login_data["91"]  = "C"
+    login_data["90"]  = "Jakarta"
+    login_data["91"]  = "JK"
     login_data["99"]  = "0"
     login_data["103"] = 1
     login_data["108"] = _OB56_LOGINDATA_108
@@ -2108,7 +2108,7 @@ async def update():
         ssl_context.check_hostname = False
         ssl_context.verify_mode = ssl.CERT_NONE
 
-        url = f'{version_url}/live/ver.php?version={game_version}&lang=en&device=android&channel=android&appsttore=googleplay&region=BD&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993'
+        url = f'{version_url}/live/ver.php?version={game_version}&lang=en&device=android&channel=android&appsttore=googleplay&region=ID&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993'
 
         timeout = aiohttp.ClientTimeout(total=5)
         async with aiohttp.ClientSession(timeout=timeout) as session:

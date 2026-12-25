@@ -367,7 +367,7 @@ def bdversion(ver: str = None):
   url = (
    f"https://version.ggwhitehawk.com/live/ver.php"
    f"?version={CLIENT_VERSION}&lang=en&device=android&channel=android"
-   "&appstore=googleplay&region=ME&whitelist_version=1.3.0&whitelist_sp_version=1.0.0"
+   "&appstore=googleplay&region=ID&whitelist_version=1.3.0&whitelist_sp_version=1.0.0"
   )
   res = requests.get(url, verify=False, timeout=10)
   if res.status_code == 200:
@@ -617,7 +617,7 @@ class APIClient:
    23: "4",
    24: "Handheld",
    25: "Xiaomi 2210132C",
-   26: "ME",
+   26: "ID",
    29: str(self._data.access_token),
    30: 1,
    41: "Verizon",
@@ -735,8 +735,8 @@ class APIClient:
   log.info("[3/4] GetLoginData: %s/GetLoginData ...", self._data.base_url)
   try:
    fields = self._build_common_login_fields()
-   fields[90] = "Cairo"
-   fields[91] = "C"
+   fields[90] = "Jakarta"
+   fields[91] = "JK"
    fields[99] = "0"
    fields[103] = 1
    fields[108] = _OB56_LOGINDATA_108

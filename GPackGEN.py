@@ -98,7 +98,7 @@ class GPackGEN:
         return self._build(list(packet_data.items()))
 
     def join_squad(self, tc):
-        reg = str(self.account_region or "BD").upper()
+        reg = str(self.account_region or "ID").upper()
         fields = {}
         fields[0] = 5
         fields[1] = 4
@@ -129,7 +129,7 @@ class GPackGEN:
 
     def accept_squad(self, owner_uid, group_id):
         """Build 05{region_code} packet to accept an incoming squad invite."""
-        reg = str(self.account_region or "BD").upper()
+        reg = str(self.account_region or "ID").upper()
         fields = {}
         fields[0] = 5
         fields[1] = 4
@@ -163,7 +163,7 @@ class GPackGEN:
 
     def send_chat(self, chat_id, chat_type, message):
         """Build 12{region_code} packet to reply in Free Fire whisper/team/clan chat."""
-        reg = str(self.account_region or "BD").upper()
+        reg = str(self.account_region or "ID").upper()
         now_ts = int(time.time())
         nick = str(self.account_name or "JXE")
         fields = {
