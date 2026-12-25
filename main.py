@@ -92,7 +92,11 @@ def parse_results(parsed_results):
     }
 
 APP_ID = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97"
-VOICE_DISPATCHERS = [("148.222.67.12", 6674), ("148.222.82.60", 6674)]
+VOICE_DISPATCHERS_BY_REGION = {
+    "ID": [("124.158.134.9", 6674), ("148.222.67.12", 6674)],
+    "VN": [("148.222.82.60", 6674), ("148.222.67.12", 6674)],
+}
+VOICE_DISPATCHERS = [("124.158.134.9", 6674), ("148.222.67.12", 6674), ("148.222.82.60", 6674)]
 VOICE_UUID = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
 UDP_TOKEN = 0x6050BE7E
 UDP_HELLO_K = bytes.fromhex("e4060000")
@@ -144,7 +148,8 @@ def _voice_inner(cmd_type: int, device_id: str) -> bytes:
 def built_voice_server_packet(chat_id: str, region: str = "ID") -> bytes:
     room_key = _voice_room_key(chat_id, region)
     inner = _voice_inner(17, APP_ID)
-    body = _vs(1, f"{APP_ID}{room_key}") + _vs(2, inner) + _vn(3, 2) + _vs(4, "ie")
+    reg_tag = "id" if str(region or "ID").upper() == "ID" else "ie"
+    body = _vs(1, f"{APP_ID}{room_key}") + _vs(2, inner) + _vn(3, 2) + _vs(4, reg_tag)
     return struct.pack(">I", len(body)) + body
 
 
@@ -400,7 +405,9 @@ async def send_voice_server(chat_id: str, region: str = "ID", timeout: float = 8
 
     room_key = _voice_room_key(chat_id, region)
     pkt = built_voice_server_packet(room_key, region)
-    for host, port in VOICE_DISPATCHERS:
+    reg_upper = str(region or "ID").upper()
+    dispatchers = VOICE_DISPATCHERS_BY_REGION.get(reg_upper, VOICE_DISPATCHERS)
+    for host, port in dispatchers:
         writer = None
         try:
             print(f"[VOICE] Connecting dispatcher {host}:{port} | room={room_key}")
@@ -782,15 +789,14 @@ def trigger_music_pipeline(
     async def _run():
         async with bot._voice_lock:
             region = str(getattr(bot, "region", "ID") or "ID").upper()
-            raw_id = str(raw_team_id or getattr(bot, "current_raw_team_id", None) or gvoice_room_id)
-            f5_ids = extra_f5_ids or getattr(bot, "current_f5_ids", None) or {}
             chat_id = str(gvoice_room_id)
             for _pfx in ("VN_", "BB_", "IDC1_", f"{region}_"):
                 if chat_id.startswith(_pfx):
                     chat_id = chat_id[len(_pfx):]
                     break
+            room_key = f"{region}_{chat_id}"
             await bot._stop_voice_session()
-            room_key, res = await probe_voice_room_key(raw_id, chat_id, bot.account_uid, region, extra_f5_ids=f5_ids)
+            res = await send_voice_server(room_key, region)
             if not res or not isinstance(res.get(1), str) or not isinstance(res.get(2), int):
                 print("[VOICE] Failed to get voice server redirect")
                 bot.busy = False

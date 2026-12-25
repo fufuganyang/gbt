@@ -102,7 +102,7 @@ level            = None
 exp              = None
 
 # voice server 
-voice_server = "148.222.67.12:6674"
+voice_server = "124.158.134.9:6674"
 voice_udp          = None
 voice_current_chat_id = None
 voice_play_on_join = True
@@ -238,7 +238,7 @@ async def generate_tts_welcome():
 
 
 def built_voice_bin_packet(session, uid, chat_id, server_ip, port, stamp):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     s16 = lambda x: (lambda b: struct.pack(">H", len(b)) + b)(x.encode() if isinstance(x, str) else x)
     body = (bytes.fromhex("feffff7f04b50001") + s16(uuid) + s16(device_id[:42])
@@ -250,7 +250,7 @@ def built_voice_bin_packet(session, uid, chat_id, server_ip, port, stamp):
 
 
 def built_voice_join_batch(session, uid, chat_id):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -277,7 +277,7 @@ def built_voice_join_batch(session, uid, chat_id):
 
 
 def built_voice_type30_packet(session, chat_id, value=1073121296):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -298,7 +298,7 @@ def built_voice_type30_packet(session, chat_id, value=1073121296):
 
 
 def built_voice_all_packet(session, chat_id):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -687,7 +687,7 @@ async def send_voice_connection(ip, port, chat_id, uid, timeout=8, stamp=None):
 
 
 def built_voice_auth_packet(chat_id, uid):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -709,7 +709,7 @@ def built_voice_auth_packet(chat_id, uid):
 
 
 def built_voice_ping_packet(session):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -801,7 +801,7 @@ async def send_voice_server(chat_id, timeout=8):
 
 
 def built_voice_server_packet(chat_id):
-    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97BD"
+    device_id = "FFD58FB4F76F648C2A5E21EBCFA3AAE81B4C9B7D97ID"
     uuid = "549d9699-0c7f-4b19-89c5-4f5b56ea9708"
     def vi(n):
         o = bytearray()
@@ -817,7 +817,7 @@ def built_voice_server_packet(chat_id):
     inner = (n_(1, 17) + n_(2, 11) + n_(3, 1) + s(4, "samsung") + s(5, "14") + n_(6, 562135118)
              + s(7, "armeabi-v7a") + s(8, "") + s(9, uuid) + s(10, device_id[:42]) + s(11, "voice")
              + s(12, "SM-E135F") + n_(13, 1) + s(14, "exynos850"))
-    body = s(1, f"{device_id}_{chat_id}") + s(2, inner) + n_(3, 2) + s(4, "ie")
+    body = s(1, f"{device_id}_{chat_id}") + s(2, inner) + n_(3, 2) + s(4, "id")
     return struct.pack(">I", len(body)) + body
 
 
