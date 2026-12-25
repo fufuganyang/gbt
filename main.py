@@ -615,11 +615,18 @@ async def run_voice_session(bot, ip: str, port: int, chat_id: str, uid: int, aud
         bot.busy = False
 
 
-async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, region: str = "ID") -> Tuple[str, Optional[Dict]]:
-    """Probe candidate GRTC room keys in parallel and pick the room that already has squad peers."""
+async def probe_voice_room_key(
+    raw_room_id: str,
+    stripped_id: str,
+    uid: int,
+    region: str = "ID",
+    extra_f5_ids: Optional[Dict[str, str]] = None,
+) -> Tuple[str, Optional[Dict]]:
+    """Probe candidate GRTC room keys with TCP + UDP hello and pick the room where real peers are active."""
     reg = str(region or "ID").upper()
     raw = str(raw_room_id or stripped_id)
     base = str(stripped_id)
+    f5_map = extra_f5_ids or {}
 
     candidates: List[str] = []
     def _add(k: str):
@@ -627,15 +634,21 @@ async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, reg
             candidates.append(k)
 
     if "_" in raw:
-        _add(raw)                  # e.g. IDC1_2136496877234700288
-        _add(f"{reg}_{raw}")       # e.g. ID_IDC1_2136496877234700288
-        _add(f"{reg}_{base}")      # e.g. ID_2136496877234700288
+        _add(raw)
+        _add(f"{reg}_{raw}")
+        _add(f"{reg}_{base}")
     else:
-        _add(f"{reg}_{base}")      # e.g. ID_2136496877234700288
+        _add(f"{reg}_{base}")
         if reg == "ID":
-            _add(f"IDC1_{base}")   # e.g. IDC1_2136496877234700288
-            _add(f"ID_IDC1_{base}")
+            _add(f"IDC1_{base}")
             _add(f"SG_{base}")
+
+    for fk in ("31", "33", "14"):
+        fv = f5_map.get(fk)
+        if fv:
+            fv_s = str(fv)
+            _add(f"{reg}_{fv_s}")
+            _add(fv_s)
 
     async def _probe_one(room_key: str):
         res = await send_voice_server(room_key, reg, timeout=4.0)
@@ -643,8 +656,10 @@ async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, reg
             return room_key, None, 0, 0
         ip, port = res[1], res[2]
         writer = None
-        peers = 0
-        ev31_cnt = 0
+        transport = None
+        udp_peers = set()
+        udp_pkts = 0
+        tcp_peers = 0
         try:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(ip, int(port)), 4.0)
             async def _tx(p):
@@ -685,49 +700,69 @@ async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, reg
             await _tx(built_voice_auth_packet(room_key, uid, reg))
             auth = await _rx(3.0)
             sess = auth.get(3) if isinstance(auth, dict) else None
-            if not isinstance(sess, int):
+            udp_port = auth.get(2) if isinstance(auth, dict) else None
+            if not isinstance(sess, int) or not isinstance(udp_port, int):
                 return room_key, res, 0, 0
+
+            # Open UDP socket so server forwards existing peers' audio/silence frames to us!
+            my_ssrc = random.getrandbits(32)
+            hello_ev = asyncio.Event()
+            class _ProbeUDP(asyncio.DatagramProtocol):
+                def datagram_received(self, data, addr):
+                    nonlocal udp_pkts
+                    if data[:1] == b"\x71":
+                        hello_ev.set()
+                        return
+                    if len(data) >= 16 and data[0] == 0x41:
+                        ssrc, psess = struct.unpack(">II", data[8:16])
+                        if ssrc != my_ssrc and psess != sess:
+                            udp_peers.add(psess)
+                            udp_pkts += 1
+
+            loop = asyncio.get_running_loop()
+            transport, _ = await loop.create_datagram_endpoint(_ProbeUDP, remote_addr=(ip, int(udp_port)))
             stamp = int(time.time() * 1000) & 0xFFFFFFFF
             await _tx(built_voice_ping_packet(sess, reg))
             await _tx(built_voice_bin_packet(sess, uid, room_key, ip, port, stamp, reg))
+            transport.sendto(built_udp_hello(sess))
+            try:
+                await asyncio.wait_for(hello_ev.wait(), 1.0)
+            except asyncio.TimeoutError:
+                pass
             burst = (
                 built_voice_type30_packet(sess, room_key, 1073121296, reg)
                 + built_voice_join_batch(sess, uid, room_key, reg)
                 + built_voice_all_packet(sess, room_key, reg)
             )
             await _tx(burst)
-            end = time.monotonic() + 1.3
+            end = time.monotonic() + 1.5
             while time.monotonic() < end:
+                if udp_peers:
+                    break
                 try:
                     ev = await _rx(max(0.15, end - time.monotonic()))
+                    if isinstance(ev, dict) and ev.get("type") == "BIN":
+                        tcp_peers += 1
                 except asyncio.TimeoutError:
                     break
-                if not isinstance(ev, dict):
-                    continue
-                if ev.get("type") == "BIN":
-                    peers += 1
-                else:
-                    f1 = ev.get(1)
-                    if isinstance(f1, dict) and f1.get(1) == 31 and isinstance(ev.get(5), int):
-                        ev31_cnt = max(ev31_cnt, ev.get(5))
-            print(f"[VOICE PROBE] room={room_key} -> {ip}:{port} peers_bin={peers} ev31_cnt={ev31_cnt}")
-            return room_key, res, peers, ev31_cnt
+            print(f"[VOICE PROBE] room={room_key} -> {ip}:{port} udp_peers={len(udp_peers)} (pkts={udp_pkts}) tcp_bin={tcp_peers}")
+            return room_key, res, len(udp_peers) + tcp_peers, udp_pkts
         except Exception as e:
             print(f"[VOICE PROBE] room={room_key} error: {e}")
             return room_key, res, 0, 0
         finally:
+            if transport:
+                transport.close()
             if writer:
                 writer.close()
                 try: await writer.wait_closed()
                 except Exception: pass
 
     results = await asyncio.gather(*[_probe_one(k) for k in candidates])
-    # Prefer any room where other players are already present
-    for rk, res, peers, cnt in results:
-        if res and (peers > 0 or cnt > 1):
-            print(f"[VOICE PROBE] Selected ACTIVE room with peers: {rk} (peers_bin={peers}, ev31_cnt={cnt})")
-            return rk, res
-    # Otherwise pick the first reachable candidate
+    best = max(results, key=lambda x: (x[2], x[3]), default=None)
+    if best and best[1] and best[2] > 0:
+        print(f"[VOICE PROBE] Selected ACTIVE room with peers: {best[0]} (peers={best[2]}, udp_pkts={best[3]})")
+        return best[0], best[1]
     for rk, res, _, _ in results:
         if res:
             print(f"[VOICE PROBE] No peers detected yet; defaulting to room={rk}")
@@ -735,18 +770,27 @@ async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, reg
     return candidates[0], None
 
 
-def trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id, audio_file="s1.mp3", cleanup=False, raw_team_id: Optional[str] = None):
+def trigger_music_pipeline(
+    bot,
+    gvoice_room_id,
+    gvoice_squad_id,
+    audio_file="s1.mp3",
+    cleanup=False,
+    raw_team_id: Optional[str] = None,
+    extra_f5_ids: Optional[Dict[str, str]] = None,
+):
     async def _run():
         async with bot._voice_lock:
             region = str(getattr(bot, "region", "ID") or "ID").upper()
             raw_id = str(raw_team_id or getattr(bot, "current_raw_team_id", None) or gvoice_room_id)
+            f5_ids = extra_f5_ids or getattr(bot, "current_f5_ids", None) or {}
             chat_id = str(gvoice_room_id)
             for _pfx in ("VN_", "BB_", "IDC1_", f"{region}_"):
                 if chat_id.startswith(_pfx):
                     chat_id = chat_id[len(_pfx):]
                     break
             await bot._stop_voice_session()
-            room_key, res = await probe_voice_room_key(raw_id, chat_id, bot.account_uid, region)
+            room_key, res = await probe_voice_room_key(raw_id, chat_id, bot.account_uid, region, extra_f5_ids=f5_ids)
             if not res or not isinstance(res.get(1), str) or not isinstance(res.get(2), int):
                 print("[VOICE] Failed to get voice server redirect")
                 bot.busy = False
@@ -1639,6 +1683,7 @@ class BotInstance:
         if not self.busy and f2 == 5 and f4 != 3 and isinstance(f5, dict):
             sq = f5.get("1")
             owner_uid = self._last_invite_owner or sq or self.account_uid
+            f5_ids = {k: str(f5.get(k)) for k in ("14", "17", "31", "33") if f5.get(k) is not None}
             print(f"[{self.uid[:8]}] [TEAM F5] f4={f4} fields={ {k: f5.get(k) for k in ('1','14','16','17','31','33') if f5.get(k) is not None} }")
             for rk in ("17", "14", "31", "33"):
                 rv = f5.get(rk)
@@ -1655,11 +1700,12 @@ class BotInstance:
                         print(f"[{self.uid[:8]}] [INVITE] Joined squad -> room={rv_str} raw={raw_team_id} (playing music)")
                         self.current_room_id = rv_str
                         self.current_raw_team_id = raw_team_id
+                        self.current_f5_ids = f5_ids
                         self.current_squad_id = sq
                         self.current_squad_owner = owner_uid
                         asyncio.create_task(self._subscribe_team_chat(owner_uid, raw_team_id))
                         self.busy = True
-                        trigger_music_pipeline(self, rv_str, sq, raw_team_id=raw_team_id)
+                        trigger_music_pipeline(self, rv_str, sq, raw_team_id=raw_team_id, extra_f5_ids=f5_ids)
                         return True
         return False
 
