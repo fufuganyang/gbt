@@ -1,5 +1,6 @@
 #!/usr/bin/env python3 / GRTC Voice Bot.
 import asyncio
+import logging
 import threading
 import time
 import os
@@ -10,7 +11,10 @@ import tempfile
 import socket
 import struct
 import subprocess
-import opuslib
+try:
+    import opuslib
+except Exception:
+    opuslib = None
 from typing import Dict, Optional, Tuple, List
 
 from urllib.parse import urlparse
@@ -851,12 +855,14 @@ class BotInstance:
 
         def _do_auth():
             api = FreeFireAPI()
-            return api.get(f"{self.uid}:{self.password}")
+            target = f"{self.uid}:{self.password}" if self.password else self.uid
+            return api.get(target)
 
         login_result = await asyncio.get_event_loop().run_in_executor(None, _do_auth)
         if isinstance(login_result, dict) and "error" in login_result:
-            self._stop_reconnect = True
-            raise Exception(f"Account flagged/banned ({login_result['error']}) - reconnect stopped")
+            if login_result.get("permanent", True):
+                self._stop_reconnect = True
+            raise Exception(f"Auth failed ({login_result['error']})")
         if not login_result or login_result == "account not found":
             raise Exception("FreeFireAPI auth failed")
 
@@ -1436,16 +1442,53 @@ class AccountManager:
 
     def load_accounts(self, filename: str):
         if not os.path.exists(filename): return
-        with open(filename, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if not line or ':' not in line: continue
+        with open(filename, 'r', encoding='utf-8-sig') as f:
+            raw = f.read().strip()
+        if not raw:
+            return
+        # Support guest100067.dat JSON or JSON list/object directly
+        if raw.startswith("{") or raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+                items = parsed if isinstance(parsed, list) else [parsed]
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    info = item.get("guest_account_info") if isinstance(item.get("guest_account_info"), dict) else item
+                    uid = info.get("com.garena.msdk.guest_uid") or info.get("uid")
+                    pw = info.get("com.garena.msdk.guest_password") or info.get("password")
+                    if uid and pw:
+                        self.bots.append(BotInstance(str(uid).strip(), str(pw).strip()))
+                        continue
+                    # Support extracted session JSON (final_token_candidates.access_token.value / majorlogin_payload.fields["29"])
+                    tok = (
+                        ((item.get("final_token_candidates") or {}).get("access_token") or {}).get("value")
+                        or ((item.get("majorlogin_payload") or {}).get("fields") or {}).get("29")
+                        or item.get("access_token")
+                    )
+                    if tok:
+                        self.bots.append(BotInstance(str(tok).strip(), ""))
+                if self.bots:
+                    return
+            except Exception:
+                pass
+        for line in raw.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if ':' in line:
                 uid, pw = line.split(':', 1)
                 self.bots.append(BotInstance(uid.strip(), pw.strip()))
+            else:
+                # Allow raw access_token line
+                self.bots.append(BotInstance(line, ""))
 
     async def start_all(self):
         tasks = [bot.start() for bot in self.bots]
         results = await asyncio.gather(*tasks, return_exceptions=True)
+        for bot, res in zip(self.bots, results):
+            if isinstance(res, Exception):
+                print(f"[{bot.uid[:12]}] Startup failed: {res}")
         online = sum(1 for b in self.bots if b.is_online)
         print(f"[Manager] {online}/{len(self.bots)} bot online")
 
@@ -1505,6 +1548,7 @@ def start_flask():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     manager = AccountManager("accounts.txt")

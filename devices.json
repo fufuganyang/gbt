@@ -10,5 +10,11 @@
     "client_ip": "103.145.210.142",
     "brand": "samsung",
     "model": "samsung SM-E135F"
+  },
+  "7774933162": {
+    "unique_device_id": "Google|32069b7c-a32b-4c99-8d9d-bcb943c970f4",
+    "client_ip": "114.10.153.236",
+    "brand": "Xiaomi",
+    "model": "Xiaomi 2210132C"
   }
 }

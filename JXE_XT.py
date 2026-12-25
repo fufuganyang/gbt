@@ -8,45 +8,45 @@ from Crypto.Util.Padding import pad
 # default config for starting 
 version_url = 'https://version.ggwhitehawk.com'
 OB_VERSION = "OB56"
-CLIENT_VERSION = "1.135.3"
+CLIENT_VERSION = "1.135.4"
 CLIENT_VERSION_CODE = "2019121489"
-DEFAULT_VERCFG_SIGN = "1.d730388340c30660"
+DEFAULT_VERCFG_SIGN = "1.4e21d38902f781fc"
 aes_key = b"4>!?DMF*4U+:T$.4"
 aes_iv  = b"tru1*eN!tIC.b}j~"
-_OB56_102 = bytes.fromhex("4a521717585a5f0848530e170e58110d173a5d0508545c730914076a1507525b436b5a0162")
+_OB56_102 = bytes.fromhex("44061141540d0b064d565d140d054d0a13670c025d040f74040a7750535f6f5c5037")
 _OB56_108 = bytes.fromhex(
-    "474752450101010074020000a1c032da9739fca9d42675b36ae2d8bb1eb62363db9e9aacf5e31b69bba429f196af2a8d"
-    "07fc613241718f7b614109fa3ad737f74ed07d8102719606abe4a08b9535b4edebc820f32a71b5ec6c13691b95ff26dc"
-    "3fc04c7b56961743ba398580cc82fe653005f417a05814f4d9a724a4b0c88954c141c765de7ee4833cf72db56cb65b04"
-    "1440fbc85cb901eb6a8c391989645e18233d40eb488411d71cda9af027b9746d05a8d4eafa737db9dd4a876eee8ccb5a"
-    "7d76ae9ac3c786a2e601bc0ebd50696a34b3b0e0e6ba74b4608cd73b3a513acda9eddc05d23dad74b4840d99e1c7abb7"
-    "d880c1519806124ba63aeda42a5658e45b7311d5a7d0e1d1e17c95bb83c9f23c6d5ffa32ef2aa1314084727fff95704f"
-    "5194e2f79cd02c5dd5407a31fade65f53246d7f1f2672ebad8ecbd5cef2f55358f20307b80642f2b694bb34bb51a3eeb"
-    "f615f9e0dc8157f15adea4fb1187daeaf11141c5f4299bdfebf5da802ffcaa2d2c1dcda0ecba2af2fb95a03a93a60189"
-    "508f1d55a3e8759fc12f1589a40be776f941250127a3a4c50cfb3c5272201181c615a479ff73b269f4d0ad427ec9579fe"
-    "c714ce46821db1285f3aa6c4ac08c18d209dd1db665c497f24926fb63ffc299236bc12b8b0a8eec7b02fa1bd2a0d163b"
-    "52520706a96aeda5b715144ad6f43760ac1b8e64d5513c4eb0a7beb8f1fc45acc92a8f7cee77fee3e3411a94fb81921a"
-    "b347a61284d2031899677a0efe11a4fa40a46e53ff3d9e1e333de215eeaab16d8f16885c45f1a11cf28d4fe3d08f58d3"
-    "4a0a326bb9bc4374fc5ebf3f8df781630b04d106791397c26a37f891aeb1722b72c3c21789f0753d63d508b2705d62a4b"
-    "5671aefae8e902c041dea04bdbf71523a85bbbb3798e162133017d4751665cd1f6f3959dd5d48d7873541b8c0ade5731"
-    "e94b8177f6b089"
+    "47475245010101007a0200005a697027fc7c7c202441e293ae463c8843fb71ed4317fbabaa59bd2f1b239062840cd65c"
+    "480953e7cb033b3469c984f2b468ae134abd6483fc90b01b81fecb3af8919ca637bf1a9fbd3b110c6857015148a1f3a6"
+    "d6b2b382672ddf81b5a597c9929aff398aa1dcb2071b8aa0cde41d38198eb27991865de9b701b213008d8c413f09bb83"
+    "52f2e483a74920edafd1a033cc32b4d24fc26400049542462526d6afb60772c05ec1c812f6a89b48e098f023d437fff9"
+    "253538a06c103eafe86450a6af08ab7171eb9115eda98376d2815f3bf32f7c8813c907fd9c5671aa340d1f2f1186eabd"
+    "f799baf18ee19dd2b94cfccac70b523e28611024a99b1b32e04ae55594819cde04b69a59ff03692bac374bd433cc4a57"
+    "fb216c45cd4768f45f9d73acb0eab8dd346d440d8f7717d1c7b25bc012b9faaf6f53a524085346a52591c2d635a2045a"
+    "abdf91125b57034d57f092796e40725743bb17f883af42c55a1b026733f40e3ef4d1c02f3d714990e071fa9d6482ed33"
+    "70debf1abd4da1a2d01ae75eee5419b2323e13da1f6ba5ccfbf970005aacf95383a64faad2bd98bf73c472e9e180579e8"
+    "9b31bfe4cd8b073908c7e9a15b861ffd7b5d1c6dc181b17d4bb5c8f0c278ee08e499c21a526ed1b21b01722add0be620"
+    "12046c719712d77fcc20766faca2987243c04367c8aa393f80294a5e013f8b2264466c20d80620a0d97da1636c20dde1"
+    "92d46aec660c1902a98517f3c05d8e0672434cee8986bfd111c5ff096953f2f4713b30118b89ad3322aff05875725fd2"
+    "98ad77dfb17f90b6f424d5ccac2bfa6ff07ba5fad2151d5572166b383cf55e65edb0266022537d8c919d311fcb1daf5a"
+    "0e3e25167f573496f7172f4bc17af5084e3910c632ff856458797d0f843968b8a2c296252bf391adbe4f8bd00f9b69ab"
+    "bdc439ef99c4171bb1337bf0873"
 )
 _OB56_LOGINDATA_108 = bytes.fromhex(
-    "4747524501010100740200000afc52ad28c962320fc09a503c020ff419592b1ff57c9486186a41f450d821e9cd862d9eb"
-    "e461151c3e2338114fa713f489c033c9114cb6737579a0e3984d9e53d32ee73da39d1f55d5100a9e40c89f20f9d9d40f"
-    "f524beeeed1a281b3b0f3cffc1cdfe2df427c174b0c68191049a456886cdffcec57c0c179f872acacd978f505d8fcf31"
-    "e39e9fb059d72c6e41f679fa878ebe9abd358da700e6a9efcdeab8098ff69a17c7faebbf5e6349acfb49faec69bf8f35"
-    "808a64ba1d4eb4ef5c2887c1f129ef81d00bb49dfc7640bf9e933c7702da4dcea2ad6069881908f18ddea1a90ab1e6d1"
-    "11bd7c6ced6191d434eebe3e08eacdadce22466e8a3c876052fa3769d4b66fae897f10bbac05f8fbe4119bd38a287398"
-    "8deaa61b41eb9783f2ad7490880ac9bd276fbf796fc1f31cbfec9c807fe05e1ba003c3ef0036b7938206096c95c4758c1"
-    "e4e87d71e467c97c79c67f3c958e3b67b40dac4dee83a7058a6b1f81ef851eded20d91aef595a9811182af9ed285635e"
-    "eb0bf3c9b30e0b1f10e57ff44b56d76e3e545e3fce8f799105e8b29f2ff1b13823c7d32272faaf275514664073747c2a1"
-    "c0c43b72dd9a37c610e9a3cab2c9ae7f71c60e7414d154c6da4f9a62b715731cf24c7e9f49aae003e02edec8517a57802"
-    "b63b8bf2c1fcb054b0fddaeef003bfd9b0424e7b252fdf855f104e3deb4b60fc5b13a9af68b3a62387a03836506ac14c"
-    "943a62e117f256ba5e49dabf7f103cb3b8c279af355dc471a330c7bca60b7cc8befe9c743abcb60c00c642f4d5199d52d"
-    "6059be6203c474b19286feb03c7f75d1832946d37e2893bf698774dd712dea43eabb4e70ec76fa333e955cfcc04bd6ce"
-    "9002d0431164028976eefce1d9405787a6de01f04405db79a669daed50d78c4bc2b7dac89facc4dae862b7b6a4b979634"
-    "93cb1b9c35"
+    "47475245010101007a020000f80650473d1f2f3584a1353a01ca7d6576c5891bac04916e97e5b1365d5c6adfe1ade3a5"
+    "0c275af585a391dc0232cb6c39fd009f78ccd2fe0ecae4f6242433fea83c1d235abaa7b31ebcdbb48bb11f70df71a9ae"
+    "7db57b33532ff3b730045b7ef7087197924b7228aec8bcce2c359e3eada1e60b0d49163a33a9322123b5676a2b1e344c"
+    "444732f5c9b572ed87d6d77391f1828f4af5b27086b4eb36e10ffa7100dcea01178ae5f32d2508b8efaebbff8c80a943"
+    "6dab80bc0c7d1c5caa493e672e844f54998447afc6bdaf33dc9fdfc6af6f83833966b255c4b5a487a6e91ce6515d52ce"
+    "25635e00da365ff35105d87b07f027c773e9ff279320202449b2731618ebb8a865f2d71bee53c00c055ae1875ccb41e0"
+    "f21e44e13ce9cbb061355e0081f623cc581ea4805b276f4251b10be4443e222fd769fbb5ce89bcde6a3bf6a4a0dc8550"
+    "7e9a986a7e0406c39e302d24ae0f265c79f6d1d44c37e7fd42a731815998f8ce3f2382989361848aeef7b361b03bbeee"
+    "53129c346ab73cb4f3e63ffbc278700936fa4856d7b3aeaa728523fc0dc36532bbb65faacf653cb5ee32236367031a98"
+    "abd94225789af8b0e527bbad171edb38f890eb2e16bafb3d4605b93d558b441dcf90351e90966c1002d05257b85432e7"
+    "76928eaaa747b74636ab933809fd294609973d3db9aa2bbccc8b6b62c944391214dc8469e42f552e7984d21966e01b34"
+    "826652b801b4f4d8241d8becb30d0d418d9046355b459dcd0a25d379e492113dfe2e058c464e92123bff8b91ed8ff111"
+    "bb2b4e04622a96fd4b96969a6ae2de89479a9e32eb0eba1538ace5e15fa7a465186376adb89e3a8d089255d7c7ccb681"
+    "74874578189220932ddf761b6831a67cc23fbfaa198648c967b2e1b922a2eb5cb46ae448187b67fbdb1405d9b2b6c9ee"
+    "c5b4b0bd1299ce6f7f45e61d2456"
 )
 bio_text = "[B][C]TCP BOT, GLORY, LIKE --> TT/TG: @Jahid_x_Empire"
 default_emote_id = 909000001
@@ -1741,70 +1741,67 @@ async def major_login(payload, login_url, release_version):
 async def get_payload(access_token, open_id, platform, version, field_106, vercfg_sign):
     device_id = f"Google|{uuid.uuid5(uuid.NAMESPACE_DNS, f'musicff_{open_id}')}"
 
-    # common base matching JXE_GLORY_V5 OB56 mobile login profile
+    # common base matching OB56 1.135.4 capture profile
     base = {
         "3":   str(datetime.now())[:-7],
         "4":   "free fire",
         "5":   1,
         "7":   CLIENT_VERSION,
-        "8":   "Android OS 14 / API-34 (UP1A.231005.007/E135FXXSEEZE2)",
+        "8":   "Android OS 9 / API-28 (PQ3A.190605.09022056/3793265)",
         "9":   "Handheld",
-        "10":  "airtel",
-        "11":  "CarrierDataNetwork",
-        "12":  1672,
-        "13":  750,
-        "14":  "338",
-        "15":  "ARMv7 VFPv3 NEON | 2002 | 8",
-        "16":  3702,
-        "17":  "Mali-G52",
-        "18":  "OpenGL ES 3.2 v1.r38p1-01bet0-mbs2v41_0.6d20ec041e51b2f2d25dfc265586ebe8",
+        "10":  "Verizon",
+        "11":  "WIFI",
+        "12":  1280,
+        "13":  720,
+        "14":  "240",
+        "15":  "x86-64 SSE3 SSE4.1 SSE4.2 AVX | 2865 | 4",
+        "16":  7971,
+        "17":  "Adreno (TM) 750",
+        "18":  "OpenGL ES 3.1 v1",
         "19":  device_id,
-        "20":  "103.145.210.141",
+        "20":  "156.195.112.31",
         "21":  "en",
         "22":  f"{open_id}",
         "23":  f"{platform}",
         "24":  "Handheld",
-        "25":  "samsung SM-E135F",
-        "26":  "ID",
+        "25":  "Xiaomi 2210132C",
+        "26":  "ME",
         "29":  f"{access_token}",
         "30":  1,
-        "41":  "airtel",
-        "42":  "Cellular",
+        "41":  "Verizon",
+        "42":  "WIFI",
         "57":  "7428b253defc164018c604a1ebbfebdf",
-        "60":  52037,
-        "61":  5355,
-        "62":  3723,
-        "63":  3,
-        "64":  5483,
-        "65":  52037,
-        "66":  5483,
-        "67":  52037,
-        "73":  1,
-        "74":  "/data/app/com.dts.freefireth-luEmAzOfnaLrcevaINXDzw==/lib/arm64",
+        "60":  52692,
+        "61":  47181,
+        "62":  2519,
+        "63":  726,
+        "64":  24041,
+        "65":  28234,
+        "66":  49505,
+        "67":  52692,
+        "73":  2,
+        "74":  "/data/app/com.dts.freefireth-IvlePL3CBy1rVOMJGfd-wA==/lib/arm64",
         "76":  1,
-        "77":  "2005116b63d621a3d42d55a46afff998|/data/app/com.dts.freefireth-luEmAzOfnaLrcevaINXDzw==/base.apk",
+        "77":  "2005116b63d621a3d42d55a46afff998|/data/app/com.dts.freefireth-IvlePL3CBy1rVOMJGfd-wA==/base.apk",
         "78":  3,
         "79":  2,
         "81":  "64",
         "83":  CLIENT_VERSION_CODE,
         "85":  3,
         "86":  "OpenGLES2",
-        "87":  8191,
+        "87":  4095,
         "88":  int(platform),
-        "90":  "Dhaka",
-        "91":  "A",
-        "92":  9622,
+        "92":  9889,
         "93":  "android",
-        "94":  "KqsHT3Yeqo3RLRl8efNiL3aL/1SHwlSrtK0DwNAqdkNBQz70TeVy+icaIwuR3UK4b65Uf3IG5xBFEv0uu+jQZI+rOYCmNCsXjJT4QcZaYgoaaUGG",
-        "95":  111107,
+        "94":  "KqsHT1m12gXw39I5SpFZOfGWIfwno/o4hdm7Qgn1vZRO4zhLN13TRgoFV4AtlhuyhQ+bnv1ZPTAM3duJuW/Vr5nlK7U=",
+        "95":  51111207,
         "96":  '{"cur_rate":null,"support_etc2":false}',
         "97":  1,
-        "98":  1,
         "100": f"{platform}",
         "102": _OB56_102,
-        "104": 53792,
+        "104": 16793,
         "105": 1,
-        "106": field_106,
+        "106": "https://dl.gmc.freefiremobile.com/live/ABHotUpdates/|https://core-gmc.freefiremobile.com/live/ABHotUpdates/|6a424c8e961f5b2ca2bb70259b5a2685",
         "107": DEFAULT_VERCFG_SIGN,
         "108": _OB56_108,
     }
@@ -1813,8 +1810,11 @@ async def get_payload(access_token, open_id, platform, version, field_106, vercf
     major["99"] = str(platform)
 
     login_data = dict(base)
+    login_data["90"]  = "Cairo"
+    login_data["91"]  = "C"
     login_data["99"]  = "0"
     login_data["103"] = 1
+    login_data["108"] = _OB56_LOGINDATA_108
 
     proto1 = create_proto(major).hex()
     proto2 = create_proto(login_data).hex()
