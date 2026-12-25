@@ -99,6 +99,15 @@ UDP_HELLO_K = bytes.fromhex("e4060000")
 UDP_SILENCE = b"\x48"
 
 
+def _voice_room_key(chat_id: str, region: str = "ID") -> str:
+    """Return room key after 42-char APP_ID (e.g. 'ID_123' or 'IDC1_123')."""
+    s = str(chat_id)
+    if "_" in s:
+        return s
+    reg = str(region or "ID").upper()
+    return f"{reg}_{s}"
+
+
 def _voice_device_id(region: str = "ID") -> str:
     reg = str(region or "ID").upper()
     return f"{APP_ID}{reg}"
@@ -127,43 +136,42 @@ def _voice_inner(cmd_type: int, device_id: str) -> bytes:
     return (
         _vn(1, cmd_type) + _vn(2, 11) + _vn(3, 1) + _vs(4, "samsung") + _vs(5, "14")
         + _vn(6, 562135118) + _vs(7, "armeabi-v7a") + _vs(8, "") + _vs(9, VOICE_UUID)
-        + _vs(10, device_id[:42]) + _vs(11, "voice") + _vs(12, "SM-E135F")
+        + _vs(10, APP_ID) + _vs(11, "voice") + _vs(12, "SM-E135F")
         + _vn(13, 1) + _vs(14, "exynos850")
     )
 
 
 def built_voice_server_packet(chat_id: str, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
-    inner = _voice_inner(17, device_id)
-    body = _vs(1, f"{device_id}_{chat_id}") + _vs(2, inner) + _vn(3, 2) + _vs(4, "ie")
+    room_key = _voice_room_key(chat_id, region)
+    inner = _voice_inner(17, APP_ID)
+    body = _vs(1, f"{APP_ID}{room_key}") + _vs(2, inner) + _vn(3, 2) + _vs(4, "ie")
     return struct.pack(">I", len(body)) + body
 
 
 def built_voice_auth_packet(chat_id: str, uid: int, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
-    inner = _voice_inner(7, device_id)
+    room_key = _voice_room_key(chat_id, region)
+    inner = _voice_inner(7, APP_ID)
     body = (
-        _vs(1, inner) + _vs(2, f"{device_id}_{chat_id}") + _vn(4, 5) + _vn(5, 1) + _vn(6, 1104)
+        _vs(1, inner) + _vs(2, f"{APP_ID}{room_key}") + _vn(4, 5) + _vn(5, 1) + _vn(6, 1104)
         + _vn(7, 0) + _vn(8, 0) + _vn(10, 1) + _vs(11, str(uid)) + _vn(12, 0) + _vn(14, 0) + _vn(16, 1)
     )
     return struct.pack(">I", len(body)) + body
 
 
 def built_voice_ping_packet(session: int, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
-    inner = _voice_inner(9, device_id)
+    inner = _voice_inner(9, APP_ID)
     body = _vs(1, inner) + _vn(2, int(session))
     return struct.pack(">I", len(body)) + body
 
 
 def built_voice_bin_packet(session: int, uid: int, chat_id: str, server_ip: str, port: int, stamp: int, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
+    room_key = _voice_room_key(chat_id, region)
     s16 = lambda x: (lambda b: struct.pack(">H", len(b)) + b)(x.encode() if isinstance(x, str) else x)
     body = (
         bytes.fromhex("feffff7f04b50001")
         + s16(VOICE_UUID)
-        + s16(device_id[:42])
-        + s16(device_id[42:] + "_" + str(chat_id))
+        + s16(APP_ID)
+        + s16(room_key)
         + s16(str(uid))
         + b"\x00\x00\x00\x00"
         + struct.pack(">H", int(session))
@@ -178,28 +186,28 @@ def built_voice_bin_packet(session: int, uid: int, chat_id: str, server_ip: str,
 
 
 def built_voice_type30_packet(session: int, chat_id: str, value: int = 1073121296, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
-    inner = _voice_inner(0x1E, device_id)
-    body = _vs(1, inner) + _vn(2, int(session)) + _vs(3, f"{device_id}_{chat_id}") + _vn(4, int(value))
+    room_key = _voice_room_key(chat_id, region)
+    inner = _voice_inner(0x1E, APP_ID)
+    body = _vs(1, inner) + _vn(2, int(session)) + _vs(3, f"{APP_ID}{room_key}") + _vn(4, int(value))
     return struct.pack(">I", len(body)) + body
 
 
 def built_voice_join_batch(session: int, uid: int, chat_id: str, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
+    room_key = _voice_room_key(chat_id, region)
     frame = lambda b: struct.pack(">I", len(b)) + b
     session = int(session)
-    pkt_a = frame(_vs(1, _voice_inner(0x18, device_id)) + _vn(2, session) + _vs(3, str(uid)) + _vn(4, 0) + _vn(5, 0))
-    pkt_b = frame(_vs(1, _voice_inner(0x18, device_id)) + _vn(2, session) + _vs(3, str(uid)) + _vn(4, 1) + _vn(5, 0))
+    pkt_a = frame(_vs(1, _voice_inner(0x18, APP_ID)) + _vn(2, session) + _vs(3, str(uid)) + _vn(4, 0) + _vn(5, 0))
+    pkt_b = frame(_vs(1, _voice_inner(0x18, APP_ID)) + _vn(2, session) + _vs(3, str(uid)) + _vn(4, 1) + _vn(5, 0))
     pkt_c = frame(
-        _vs(1, _voice_inner(0x23, device_id)) + _vn(2, session) + _vs(3, f"{device_id}_{chat_id}")
+        _vs(1, _voice_inner(0x23, APP_ID)) + _vn(2, session) + _vs(3, f"{APP_ID}{room_key}")
         + _vn(4, 0) + _vn(5, 2**64 - 1) + _vn(6, 1)
     )
     return pkt_a + pkt_b + pkt_c
 
 
 def built_voice_all_packet(session: int, chat_id: str, region: str = "ID") -> bytes:
-    device_id = _voice_device_id(region)
-    body = _vs(1, _voice_inner(0x37, device_id)) + _vn(2, int(session)) + _vs(3, f"{device_id}_{chat_id}") + _vs(4, "all")
+    room_key = _voice_room_key(chat_id, region)
+    body = _vs(1, _voice_inner(0x37, APP_ID)) + _vn(2, int(session)) + _vs(3, f"{APP_ID}{room_key}") + _vs(4, "all")
     return struct.pack(">I", len(body)) + body
 
 
@@ -390,11 +398,12 @@ async def send_voice_server(chat_id: str, region: str = "ID", timeout: float = 8
             out[fn] = v
         return out
 
-    pkt = built_voice_server_packet(chat_id, region)
+    room_key = _voice_room_key(chat_id, region)
+    pkt = built_voice_server_packet(room_key, region)
     for host, port in VOICE_DISPATCHERS:
         writer = None
         try:
-            print(f"[VOICE] Connecting dispatcher {host}:{port} | room={region}_{chat_id}")
+            print(f"[VOICE] Connecting dispatcher {host}:{port} | room={room_key}")
             reader, writer = await asyncio.wait_for(asyncio.open_connection(host, int(port)), timeout)
             writer.write(pkt[:4]); await writer.drain()
             writer.write(pkt[4:]); await writer.drain()
@@ -606,23 +615,145 @@ async def run_voice_session(bot, ip: str, port: int, chat_id: str, uid: int, aud
         bot.busy = False
 
 
-def trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id, audio_file="s1.mp3", cleanup=False):
-    async def _run():
-        region = str(getattr(bot, "region", "ID") or "ID").upper()
-        chat_id = str(gvoice_room_id)
-        for _pfx in ("VN_", "BB_", "IDC1_", f"{region}_"):
-            if chat_id.startswith(_pfx):
-                chat_id = chat_id[len(_pfx):]
-                break
-        res = await send_voice_server(chat_id, region)
+async def probe_voice_room_key(raw_room_id: str, stripped_id: str, uid: int, region: str = "ID") -> Tuple[str, Optional[Dict]]:
+    """Probe candidate GRTC room keys in parallel and pick the room that already has squad peers."""
+    reg = str(region or "ID").upper()
+    raw = str(raw_room_id or stripped_id)
+    base = str(stripped_id)
+
+    candidates: List[str] = []
+    def _add(k: str):
+        if k and k not in candidates:
+            candidates.append(k)
+
+    if "_" in raw:
+        _add(raw)                  # e.g. IDC1_2136496877234700288
+        _add(f"{reg}_{raw}")       # e.g. ID_IDC1_2136496877234700288
+        _add(f"{reg}_{base}")      # e.g. ID_2136496877234700288
+    else:
+        _add(f"{reg}_{base}")      # e.g. ID_2136496877234700288
+        if reg == "ID":
+            _add(f"IDC1_{base}")   # e.g. IDC1_2136496877234700288
+            _add(f"ID_IDC1_{base}")
+            _add(f"SG_{base}")
+
+    async def _probe_one(room_key: str):
+        res = await send_voice_server(room_key, reg, timeout=4.0)
         if not res or not isinstance(res.get(1), str) or not isinstance(res.get(2), int):
-            print("[VOICE] Failed to get voice server redirect")
-            bot.busy = False
-            return
-        await bot._stop_voice_session()
-        bot._voice_task = asyncio.create_task(
-            run_voice_session(bot, res[1], res[2], chat_id, bot.account_uid, audio_file=audio_file, cleanup=cleanup)
-        )
+            return room_key, None, 0, 0
+        ip, port = res[1], res[2]
+        writer = None
+        peers = 0
+        ev31_cnt = 0
+        try:
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(ip, int(port)), 4.0)
+            async def _tx(p):
+                writer.write(p[:4]); await writer.drain()
+                writer.write(p[4:]); await writer.drain()
+            def _rv(d, p):
+                r = s = 0
+                while p < len(d):
+                    b = d[p]; p += 1
+                    r |= (b & 0x7F) << s
+                    if not (b & 0x80): return r, p
+                    s += 7
+                return r, p
+            def _dec(body):
+                out, p = {}, 0
+                while p < len(body):
+                    t, p = _rv(body, p); fn, wt = t >> 3, t & 7
+                    if wt == 0: v, p = _rv(body, p)
+                    elif wt == 2:
+                        l, p = _rv(body, p); raw_b = body[p:p + l]; p += l
+                        try:
+                            x = raw_b.decode()
+                            v = x if x.isprintable() else _dec(raw_b)
+                        except Exception:
+                            v = raw_b.hex()
+                    else: break
+                    out[fn] = v
+                return out
+            async def _rx(t=1.2):
+                hdr = await asyncio.wait_for(reader.readexactly(4), t)
+                n = struct.unpack(">I", hdr)[0]
+                if n == 0 or n > 65535: return None
+                body = await asyncio.wait_for(reader.readexactly(n), t)
+                if body[:4] == b"\xfe\xff\xff\x7f":
+                    return {"type": "BIN"}
+                return _dec(body)
+
+            await _tx(built_voice_auth_packet(room_key, uid, reg))
+            auth = await _rx(3.0)
+            sess = auth.get(3) if isinstance(auth, dict) else None
+            if not isinstance(sess, int):
+                return room_key, res, 0, 0
+            stamp = int(time.time() * 1000) & 0xFFFFFFFF
+            await _tx(built_voice_ping_packet(sess, reg))
+            await _tx(built_voice_bin_packet(sess, uid, room_key, ip, port, stamp, reg))
+            burst = (
+                built_voice_type30_packet(sess, room_key, 1073121296, reg)
+                + built_voice_join_batch(sess, uid, room_key, reg)
+                + built_voice_all_packet(sess, room_key, reg)
+            )
+            await _tx(burst)
+            end = time.monotonic() + 1.3
+            while time.monotonic() < end:
+                try:
+                    ev = await _rx(max(0.15, end - time.monotonic()))
+                except asyncio.TimeoutError:
+                    break
+                if not isinstance(ev, dict):
+                    continue
+                if ev.get("type") == "BIN":
+                    peers += 1
+                else:
+                    f1 = ev.get(1)
+                    if isinstance(f1, dict) and f1.get(1) == 31 and isinstance(ev.get(5), int):
+                        ev31_cnt = max(ev31_cnt, ev.get(5))
+            print(f"[VOICE PROBE] room={room_key} -> {ip}:{port} peers_bin={peers} ev31_cnt={ev31_cnt}")
+            return room_key, res, peers, ev31_cnt
+        except Exception as e:
+            print(f"[VOICE PROBE] room={room_key} error: {e}")
+            return room_key, res, 0, 0
+        finally:
+            if writer:
+                writer.close()
+                try: await writer.wait_closed()
+                except Exception: pass
+
+    results = await asyncio.gather(*[_probe_one(k) for k in candidates])
+    # Prefer any room where other players are already present
+    for rk, res, peers, cnt in results:
+        if res and (peers > 0 or cnt > 1):
+            print(f"[VOICE PROBE] Selected ACTIVE room with peers: {rk} (peers_bin={peers}, ev31_cnt={cnt})")
+            return rk, res
+    # Otherwise pick the first reachable candidate
+    for rk, res, _, _ in results:
+        if res:
+            print(f"[VOICE PROBE] No peers detected yet; defaulting to room={rk}")
+            return rk, res
+    return candidates[0], None
+
+
+def trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id, audio_file="s1.mp3", cleanup=False, raw_team_id: Optional[str] = None):
+    async def _run():
+        async with bot._voice_lock:
+            region = str(getattr(bot, "region", "ID") or "ID").upper()
+            raw_id = str(raw_team_id or getattr(bot, "current_raw_team_id", None) or gvoice_room_id)
+            chat_id = str(gvoice_room_id)
+            for _pfx in ("VN_", "BB_", "IDC1_", f"{region}_"):
+                if chat_id.startswith(_pfx):
+                    chat_id = chat_id[len(_pfx):]
+                    break
+            await bot._stop_voice_session()
+            room_key, res = await probe_voice_room_key(raw_id, chat_id, bot.account_uid, region)
+            if not res or not isinstance(res.get(1), str) or not isinstance(res.get(2), int):
+                print("[VOICE] Failed to get voice server redirect")
+                bot.busy = False
+                return
+            bot._voice_task = asyncio.create_task(
+                run_voice_session(bot, res[1], res[2], room_key, bot.account_uid, audio_file=audio_file, cleanup=cleanup)
+            )
 
     if bot._main_loop and bot._main_loop.is_running():
         asyncio.run_coroutine_threadsafe(_run(), bot._main_loop)
@@ -738,12 +869,13 @@ async def host_and_invite_once(bot, team_code: str, stay_in_team: bool = False):
 
         if gvoice_room_id and gvoice_squad_id:
             bot.current_room_id = gvoice_room_id
+            bot.current_raw_team_id = raw_team_id or gvoice_room_id
             bot.current_squad_id = gvoice_squad_id
             bot.current_squad_owner = owner_uid
             if raw_team_id:
                 await bot._subscribe_team_chat(owner_uid, raw_team_id)
-            print(f"[{uid}] Triggering GRTC Pipeline (room={gvoice_room_id})")
-            trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id)
+            print(f"[{uid}] Triggering GRTC Pipeline (room={gvoice_room_id} raw={raw_team_id})")
+            trigger_music_pipeline(bot, gvoice_room_id, gvoice_squad_id, raw_team_id=raw_team_id)
 
         if not stay_in_team:
             await asyncio.sleep(0.5)
@@ -783,6 +915,7 @@ class BotInstance:
         self._chat_read_task = None
         self._active_voice_client = None
         self._voice_task = None
+        self._voice_lock = asyncio.Lock()
         self.is_online = False
         self.busy = False
         self.cooldown_until = 0
@@ -796,6 +929,7 @@ class BotInstance:
         self.temp_search_results = []
         self.playlist_chat_id = None
         self.current_room_id = None
+        self.current_raw_team_id = None
         self.current_squad_id = None
         self.current_squad_owner = None
         self.current_team_chat_id = None
@@ -1516,13 +1650,16 @@ class BotInstance:
                             rv_str = rv_str[len(_pfx):]
                             break
                     if rv_str.isdigit() or "_" in rv_str:
-                        print(f"[{self.uid[:8]}] [INVITE] Joined squad -> room={rv_str} (playing music)")
+                        if self.current_room_id == rv_str and self._active_voice_client is not None and getattr(self._active_voice_client, "is_running", False):
+                            return True
+                        print(f"[{self.uid[:8]}] [INVITE] Joined squad -> room={rv_str} raw={raw_team_id} (playing music)")
                         self.current_room_id = rv_str
+                        self.current_raw_team_id = raw_team_id
                         self.current_squad_id = sq
                         self.current_squad_owner = owner_uid
                         asyncio.create_task(self._subscribe_team_chat(owner_uid, raw_team_id))
                         self.busy = True
-                        trigger_music_pipeline(self, rv_str, sq)
+                        trigger_music_pipeline(self, rv_str, sq, raw_team_id=raw_team_id)
                         return True
         return False
 
