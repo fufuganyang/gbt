@@ -1118,6 +1118,51 @@ class BotInstance:
             cookie_args.extend(["--cookies", cookies_path])
         return js_args, cookie_args
 
+    async def _download_from_audius(self, query: str, dest_path: str) -> bool:
+        """Fallback audio downloader via Audius public API (no cookies/DRM/bot-check)."""
+        def _sync_fetch() -> bool:
+            try:
+                hosts_resp = requests.get("https://api.audius.co", timeout=6)
+                hosts = (hosts_resp.json() or {}).get("data") or []
+                for host in hosts[:3]:
+                    try:
+                        sr = requests.get(
+                            f"{host.rstrip('/')}/v1/tracks/search",
+                            params={"query": query, "app_name": "musicff"},
+                            timeout=8,
+                        )
+                        tracks = (sr.json() or {}).get("data") or []
+                        if not tracks:
+                            continue
+                        pick = next((t for t in tracks if (t.get("duration") or 0) >= 45), tracks[0])
+                        tid = pick.get("id")
+                        if not tid:
+                            continue
+                        with requests.get(
+                            f"{host.rstrip('/')}/v1/tracks/{tid}/stream",
+                            params={"app_name": "musicff"},
+                            stream=True,
+                            timeout=20,
+                        ) as st:
+                            if st.status_code != 200:
+                                continue
+                            total = 0
+                            with open(dest_path, "wb") as f:
+                                for chunk in st.iter_content(65536):
+                                    if chunk:
+                                        f.write(chunk)
+                                        total += len(chunk)
+                            if total > 16384:
+                                print(f"[{self.uid[:8]}] [YT OK] Downloaded via Audius: {pick.get('title', query)} ({total // 1024} KB)")
+                                return True
+                    except Exception:
+                        continue
+            except Exception as e:
+                print(f"[{self.uid[:8]}] [AUDIUS ERROR] {e}")
+            return False
+
+        return await asyncio.get_event_loop().run_in_executor(None, _sync_fetch)
+
     async def _download_and_play_youtube(self, url: str, title: str, reply_id: int, chat_type: int):
         yt_cmd = shutil.which("yt-dlp") or "yt-dlp"
         tmp_dir = tempfile.mkdtemp(prefix="musicff_")
@@ -1125,9 +1170,7 @@ class BotInstance:
         js_args, cookie_args = self._yt_dlp_extra_args()
         sc_query = _clean_track_title(title, max_len=60)
 
-        # 1-3: YouTube (non-JS mobile clients, JS default, android_vr/tv_embedded)
-        # 4: SoundCloud fallback (works on VPS/datacenter IPs even if YouTube demands cookies/bot-check)
-        attempts = [
+        yt_attempts = [
             (
                 "YT-mobile",
                 [
@@ -1145,23 +1188,13 @@ class BotInstance:
                     "-o", out_tmpl, url,
                 ],
             ),
-            (
-                "YT-tv/vr",
-                [
-                    yt_cmd, *cookie_args, "--no-playlist",
-                    "-f", "bestaudio/best",
-                    "--extractor-args", "youtube:player_client=tv_embedded,android_vr,ios",
-                    "-o", out_tmpl, url,
-                ],
-            ),
-            (
-                "SoundCloud",
-                [
-                    yt_cmd, "--no-playlist",
-                    "-f", "bestaudio/best",
-                    "-o", out_tmpl, f"scsearch1:{sc_query}",
-                ],
-            ),
+        ]
+
+        sc_cmd = [
+            yt_cmd, "--ignore-errors", "--max-downloads", "1",
+            "--match-filter", "duration >= 45",
+            "-f", "bestaudio/best",
+            "-o", out_tmpl, f"scsearch10:{sc_query}",
         ]
 
         def _find_downloaded() -> Optional[str]:
@@ -1186,9 +1219,10 @@ class BotInstance:
 
         try:
             downloaded_file = None
-            used_source = ""
             last_err = ""
-            for idx, (label, cmd_args) in enumerate(attempts, 1):
+
+            # 1. Try YouTube directly (skip extra YT retries if VPS IP hits bot-check without cookies.txt)
+            for idx, (label, cmd_args) in enumerate(yt_attempts, 1):
                 _clear_tmp()
                 proc = await asyncio.create_subprocess_exec(
                     *cmd_args,
@@ -1197,7 +1231,6 @@ class BotInstance:
                 _, stderr = await proc.communicate()
                 downloaded_file = _find_downloaded()
                 if proc.returncode == 0 and downloaded_file:
-                    used_source = label
                     print(f"[{self.uid[:8]}] [YT OK] Downloaded via {label}: {os.path.basename(downloaded_file)}")
                     break
                 err_lines = [
@@ -1206,7 +1239,38 @@ class BotInstance:
                 ]
                 err_only = [ln for ln in err_lines if "ERROR:" in ln]
                 last_err = " | ".join(err_only[-2:] if err_only else err_lines[-3:])[:350]
-                print(f"[{self.uid[:8]}] [YT ATTEMPT {idx}/{len(attempts)} {label}] {last_err}")
+                print(f"[{self.uid[:8]}] [YT ATTEMPT {idx}/{len(yt_attempts)} {label}] {last_err}")
+                if not cookie_args and "sign in to confirm" in last_err.lower():
+                    print(f"[{self.uid[:8]}] [YT] Bot-check detected without cookies.txt -> switching to SoundCloud/Audius fallback")
+                    break
+
+            # 2. Fallback: SoundCloud multi-result search (automatically skips Go+/DRM tracks)
+            if not downloaded_file:
+                _clear_tmp()
+                proc = await asyncio.create_subprocess_exec(
+                    *sc_cmd,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+                )
+                _, stderr = await proc.communicate()
+                downloaded_file = _find_downloaded()
+                if downloaded_file and proc.returncode in (0, 101):
+                    print(f"[{self.uid[:8]}] [YT OK] Downloaded via SoundCloud: {os.path.basename(downloaded_file)}")
+                else:
+                    downloaded_file = None
+                    err_lines = [
+                        ln.strip() for ln in stderr.decode("utf-8", errors="ignore").splitlines()
+                        if ln.strip()
+                    ]
+                    err_only = [ln for ln in err_lines if "ERROR:" in ln]
+                    last_err = " | ".join(err_only[-2:] if err_only else err_lines[-3:])[:350]
+                    print(f"[{self.uid[:8]}] [SC FALLBACK FAILED] {last_err}")
+
+            # 3. Fallback: Audius public stream API (no DRM, no cookies)
+            if not downloaded_file:
+                _clear_tmp()
+                audius_path = os.path.join(tmp_dir, "track.mp3")
+                if await self._download_from_audius(sc_query, audius_path):
+                    downloaded_file = audius_path
 
             if not downloaded_file:
                 print(f"[{self.uid[:8]}] [YT DOWNLOAD ERROR] {last_err}")
