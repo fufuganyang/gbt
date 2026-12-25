@@ -1,18 +1,6 @@
 {
-  "8592417837": {
-    "unique_device_id": "Google|fd8408ca-a9cc-4ef7-afe3-428f223aeda1",
-    "client_ip": "103.145.210.142",
-    "brand": "samsung",
-    "model": "samsung SM-E135F"
-  },
-  "8592570807": {
-    "unique_device_id": "Google|52b90578-a3a4-45b9-9704-25963902be9d",
-    "client_ip": "103.145.210.142",
-    "brand": "samsung",
-    "model": "samsung SM-E135F"
-  },
-  "7774933162": {
-    "unique_device_id": "Google|32069b7c-a32b-4c99-8d9d-bcb943c970f4",
+  "7999235020": {
+    "unique_device_id": "Google|40a156dc-033e-4851-a916-afc4ade7a30d",
     "client_ip": "114.10.153.236",
     "brand": "Xiaomi",
     "model": "Xiaomi 2210132C"

@@ -481,8 +481,9 @@ class APIClient:
      )
 
     if resp.status_code == 403:
-     self._data.banned_reason = "Garena OAuth HTTP 403 (banned)"
-     return "banned"
+     log.warning("[1/4] HTTP 403 on %s (possible WAF/IP block, trying next endpoint)...", grant_url)
+     last_data = {"http_status": 403, "url": grant_url, "body": resp.text[:160]}
+     continue
     if resp.status_code == 429:
      self._data.auth_error_reason = "Garena OAuth rate limited (HTTP 429 / error_too_many_requests)"
      log.error("[1/4] Rate limited (HTTP 429) on %s — wait before retrying", grant_url)
@@ -673,12 +674,6 @@ class APIClient:
    else:
     response = self.session.post(f"{login_url}/MajorLogin", headers=hdrs, data=payload, verify=False, timeout=10)
    raw_bytes = response.content
-   low_raw = raw_bytes.decode("latin1", errors="ignore").lower()
-   for bw in ("protection bypass", "account banned", "suspended", "frozen", "modifiers", "abnormal data", "abnormal_game_client"):
-    if bw in low_raw:
-     self._data.banned_reason = bw
-     log.error("[2/4] Failed — %s. HTTP %d", bw, response.status_code)
-     return
    res, pb = {}, None
    best_score = -1
    for off in (0, 64, 48, 32, 80, 16, 128, 8, 96, 60, 56, 40, 24, 20, 12, 4):
@@ -713,15 +708,25 @@ class APIClient:
    self._data.iv = iv_ext if isinstance(iv_ext, (bytes, bytearray)) and len(iv_ext) == 16 else self.iv
    if not self._data.login_token:
     err_detail = ""
+    f13 = None
     if len(raw_bytes) > 64:
      try:
       err_pb = ProtoBuf(raw_bytes[64:]).protobuf()
       f13 = err_pb.get("13")
-      if isinstance(f13, dict) and f13.get("4"):
-       err_detail = f" ({f13.get('4')})"
-       self._data.banned_reason = str(f13.get("4"))
      except Exception:
-      pass
+      f13 = None
+    if isinstance(f13, dict) and (f13.get("4") or f13.get("1") == 1):
+     reason = str(f13.get("4") or "banned")
+     ban_ts = f", banned_at={gringay.format_timestamp(f13['3'])} UTC" if isinstance(f13.get("3"), int) and f13["3"] > 0 else ""
+     self._data.banned_reason = f"ACCOUNT BANNED (reason={reason}{ban_ts})"
+     err_detail = f" ({self._data.banned_reason})"
+    else:
+     low_raw = raw_bytes.decode("latin1", errors="ignore").lower()
+     for bw in ("protection bypass", "account banned", "suspended", "frozen", "modifiers", "abnormal data", "abnormal_game_client"):
+      if bw in low_raw:
+       self._data.banned_reason = bw
+       err_detail = f" ({bw})"
+       break
     log.error("[2/4] Failed — no login_token%s. HTTP %d, body hex: %s", err_detail, response.status_code, raw_bytes.hex()[:120])
    else:
     log.info("[2/4] OK — account_id=%s server=%s", self._data.account_id, self._data.server)
